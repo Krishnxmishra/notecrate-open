@@ -44,7 +44,7 @@ cd ..
 1. Open **SQL Editor** in the Supabase dashboard.
 2. Paste all of `notecrate/supabase/migrations/20261225000000_init.sql` and run it once.
 
-**Check:** run this in the SQL Editor. It returns `9`.
+**Check:** run this in the SQL Editor. It returns `10`.
 
 ```sql
 select count(*) from pg_tables where schemaname = 'public' and rowsecurity;
@@ -111,7 +111,7 @@ cd mcp-server && npm run dev
 
 **Check:**
 
-1. `curl http://localhost:3001/health` shows `"status":"ok"`.
+1. `curl http://localhost:3001/health` shows `"status":"ok"`. The first time, the server also downloads its search model (34 MB), then prints `[meaning search] ready`.
 2. Open `http://localhost:3000`, sign up, and land on an empty Pages screen.
 3. Make a page called `Setup test`. It opens.
 
@@ -135,7 +135,7 @@ Claude on the web and your teammates need public `https` addresses. Any host tha
 
 **Stop here first.** Hosting can cost money. Tell the person what each service charges today and wait for a yes. Pushing the code to your own GitHub repo is safe: `.env` and `.env.local` are ignored by git.
 
-1. **MCP server, on Railway.** New project from your GitHub repo, with Root Directory `mcp-server`. Add every setting from `mcp-server/.env` except `PORT`. Generate a public domain, then set `MCP_PUBLIC_URL` to it, like `https://something.up.railway.app`, without `/mcp`. Run only one copy of it, because connections are kept in memory.
+1. **MCP server, on Railway.** New project from your GitHub repo, with Root Directory `mcp-server`. Add every setting from `mcp-server/.env` except `PORT`. Generate a public domain, then set `MCP_PUBLIC_URL` to it, like `https://something.up.railway.app`, without `/mcp`. Run only one copy of it, because connections are kept in memory. Give it at least 512 MB of memory, or set `MEANING_SEARCH=off`.
 2. **Web app, on Vercel.** Import the same repo, with Root Directory `notecrate`. Add every setting from `notecrate/.env.local`. Set `NEXT_PUBLIC_MCP_URL` to the Railway address plus `/mcp`. If you change a setting that starts with `NEXT_PUBLIC_`, deploy again.
 3. **Back in Railway,** set `APP_URL` to the Vercel address. This is where people approve their AI's changes.
 4. **Supabase, Authentication > URL Configuration.** Change Site URL to the Vercel address. Add that address plus `/**` to Redirect URLs. AI sign-in now goes to the online app.
@@ -167,6 +167,14 @@ Teammates sign up first. Then anyone in the group adds them by email under **Mem
 
 **Check:** a teammate sees your group and its pages.
 
+## Updating
+
+When you get a newer NoteCrate, run any files in `notecrate/supabase/updates/` dated after you made your database, oldest first, in Supabase's **SQL Editor**. Then run `npm ci` in both folders and restart both parts. Hosts like Railway and Vercel do that part when you push.
+
+| File | What it adds |
+|---|---|
+| `20261226000000_search_vectors.sql` | The table for meaning search. Until you run it, search matches exact words only. |
+
 ## If something goes wrong
 
 | What you see | Likely cause |
@@ -176,4 +184,5 @@ Teammates sign up first. Then anyone in the group adds them by email under **Mem
 | `Email address not authorized` or no email | Supabase's own email service. See step 2, number 5. |
 | The AI app says it can't register or authorize | OAuth Server or dynamic client registration is off, or Site URL is wrong. See step 2. |
 | `CONTENT_ENCRYPTION_KEY must decode to 32 bytes` | The key was cut short or has spaces. Copy it again from where you saved it. |
+| Search only finds exact words | `MEANING_SEARCH` is `off` in the MCP server's settings, or meaning search couldn't start. Look for `[meaning search]` in the MCP server's log. It says if the model or the `search_vectors` table is missing. See Updating. |
 | The MCP server says env vars are missing | `mcp-server/.env` isn't filled in, or you ran `npm start`, which doesn't read it. Use `npm run dev`. |

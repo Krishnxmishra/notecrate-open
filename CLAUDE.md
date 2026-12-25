@@ -2,7 +2,7 @@
 
 A self-hosted, shared place for decisions, open questions and unfinished plans that a team's AIs can read and update. Finished docs live elsewhere. NoteCrate doesn't replace them and doesn't export to them, so never say it does.
 
-- `notecrate/`: Next.js web app. `notecrate/supabase/migrations/20261225000000_init.sql` is the whole database.
+- `notecrate/`: Next.js web app. `notecrate/supabase/migrations/20261225000000_init.sql` is the whole database. `notecrate/supabase/updates/` holds the same changes for databases made earlier; add a file there whenever you change it.
 - `mcp-server/`: Node MCP server that AI apps connect to.
 - `website/`: one static page for GitHub Pages.
 - `SETUP.md`: how someone sets it up. Keep it true when settings change, along with both `.env.example` files.
@@ -11,6 +11,9 @@ A self-hosted, shared place for decisions, open questions and unfinished plans t
 
 - **Group**: the people who share pages. A user can be in many groups and switches between them; never assume there is only one. Table: `organizations`. Members are in `organization_memberships`, with role `creator` or `member`, and exactly one creator, who can't be changed.
 - **Page**: one subject in a group. Made of blocks: heading, text, decision, question.
+- **Word search**: finds text that shares exact words with the question.
+- **Meaning search**: finds text about the same thing, even when the words differ. Never "AI search".
+- **Result**: one thing a search returns, either a block or a whole page. A page is a result when its title, other names or summary match.
 - Anyone in a group can add a person by email. That person needs an account first and is added right away. There are no invites.
 
 In text people see, say "group", never "organization", "workspace", "space", "folder" or "crate". Never say "graph".
@@ -18,11 +21,12 @@ In text people see, say "group", never "organization", "workspace", "space", "fo
 ## How data is handled
 
 - Page titles, summaries, other names, block text and reasons are encrypted with `CONTENT_ENCRYPTION_KEY` before they are stored. `mcp-server/crypto.js` and `notecrate/src/lib/crypto.ts` must keep the same format.
-- Search uses keyed word fingerprints in `search_tokens`. `mcp-server/search-tokens.js` and `notecrate/src/lib/search-tokens.ts` must give identical results; a test checks it. Code that writes a title, summary or block text must also write `search_tokens`, or it can't be found.
+- Search uses keyed word fingerprints in `search_tokens`. `mcp-server/search-tokens.js` and `notecrate/src/lib/search-tokens.ts` must give identical results; a test checks it. Code that writes a title, summary or block text must also write `search_tokens`, or word search can't find it.
+- Meaning search compares vectors, kept encrypted in `search_vectors` and readable only by the server. The table is a cache: a search fills in what is missing or out of date, so code that writes pages never touches it. If it can't run, search uses words alone.
 - Every block keeps every version (author, tool, reason) in `page_block_versions`. A removal or restore is another version. A trigger keeps every page name and summary in `page_versions`. Only deleting a group deletes pages.
 - Members read through row level security. Writes use the service role after a membership check: `mcp-server/pages.js` and `notecrate/src/lib/page-actions.ts`.
 - `page_reads` is private to its user. Never show who else has or hasn't read something.
-- Nothing here calls an AI model. The user's own AI does the writing.
+- Text is never sent to an outside AI model, and no AI key is needed. The user's own AI does the writing. The only model here is a small one for meaning search, inside the MCP server (`embedder.js`).
 
 ## Rules the MCP server follows
 
@@ -45,6 +49,7 @@ The AI is only told, and the server can't check:
 
 ```bash
 cd mcp-server && npm test
+cd mcp-server && npm run test:meaning   # when the search model or its examples change
 cd notecrate && npm test && npm run lint && npm run build
 ```
 

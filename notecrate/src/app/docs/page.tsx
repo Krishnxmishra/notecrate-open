@@ -98,7 +98,7 @@ export default function DocsPage() {
                     </tr>
                     <tr>
                       <td className="px-4 py-2.5 font-mono text-neutral-600 align-top whitespace-nowrap">search</td>
-                      <td className="px-4 py-2.5 text-neutral-500">Word search over the current text of every page, for when no page title fits.</td>
+                      <td className="px-4 py-2.5 text-neutral-500">Searches the current text of every page, by exact words and by meaning, for when no page title fits.</td>
                     </tr>
                     <tr>
                       <td className="px-4 py-2.5 font-mono text-neutral-600 align-top whitespace-nowrap">check_for_updates</td>

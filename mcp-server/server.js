@@ -10,7 +10,7 @@
  *                               and one line about it) and what changed since it last looked
  *             list_pages        the contents list again
  *             read_page         one page; a long page comes back as an outline, then one section
- *             search            word search over current text, the backup when no title fits
+ *             search            word and meaning search over current text, the backup when no title fits
  *             check_for_updates what changed on pages about a topic, and decisions gone stale
  *   2. Write  edit_page         needs the read_receipt from read_page and, per changed block, the
  *                               version that was read; one section per call; all-or-nothing
@@ -27,8 +27,9 @@
  * start_session first and to check NoteCrate before answering anything that
  * depends on team knowledge.
  *
- * No tool calls an LLM. Content is encrypted at rest; search uses a blind
- * index of word fingerprints (search-tokens.js), so it matches exact words.
+ * No tool calls an LLM. Content is encrypted at rest. Search combines a blind
+ * index of word fingerprints (search-tokens.js) with a small model that runs
+ * in this process and compares meanings (meaning-search.js, embedder.js).
  *
  * Transport: HTTP (StreamableHTTP)
  * Auth: every request carries a bearer token, checked every time:
@@ -46,6 +47,7 @@ import http from "http";
 import { randomUUID } from "crypto";
 import { encrypt, decrypt } from "./crypto.js";
 import { contributionTokens, queryTokens } from "./search-tokens.js";
+import { createMeaningSearch } from "./meaning-search.js";
 import {
   BLOCK_KINDS,
   MAX_EDITS_PER_CALL,
@@ -91,8 +93,27 @@ const serviceClient = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, noSe
 // Only ever used to check access tokens.
 const authClient = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, noSession);
 
+// Meaning search, unless it's turned off. Only imported when it's on, because
+// the library that runs the model takes memory. If it can't load, search still
+// works by matching words.
+async function startMeaningSearch() {
+  if (process.env.MEANING_SEARCH?.trim().toLowerCase() === "off") return null;
+  try {
+    const { createEmbedder } = await import("./embedder.js");
+    const embedder = createEmbedder();
+    embedder.load().then(
+      () => process.stderr.write("[meaning search] ready\n"),
+      (e) => process.stderr.write(`[meaning search] the model didn't load, using word search alone for now: ${e?.message || e}\n`)
+    );
+    return createMeaningSearch({ db: serviceClient, encrypt, decrypt, embedder });
+  } catch (e) {
+    process.stderr.write(`[meaning search] can't run on this machine, using word search alone: ${e?.message || e}\n`);
+    return null;
+  }
+}
+
 // Pages (the team wiki). See pages.js.
-const pagesStore = createPagesStore({ db: serviceClient, encrypt, decrypt, contributionTokens, queryTokens });
+const pagesStore = createPagesStore({ db: serviceClient, encrypt, decrypt, contributionTokens, queryTokens, meaningSearch: await startMeaningSearch() });
 
 // Signs read receipts (see pages.js). Derived from the content key, so a
 // server without the key refuses to start rather than failing on first use.
@@ -509,17 +530,17 @@ function buildServer(userId) {
 
   server.tool(
     "search",
-    "Word search over the current text of every page (titles, summaries and paragraphs). It matches exact words, so pass a few phrasings with different words for the same thing. Use it when no page in the contents list clearly fits. Results say which page and section to open with read_page.",
+    "Search the current text of every page (titles, summaries and paragraphs), by exact words and by meaning. Pass a few phrasings with different words for the same thing: it finds more. Use it when no page in the contents list clearly fits. Results can include text that is only loosely related, so check that a result answers the question before relying on it. Results say which page and section to open with read_page.",
     {
-      query: z.string().min(1).describe("What you're looking for, in the user's words"),
-      phrasings: z.array(z.string()).max(5).optional().describe("Up to 5 other ways to say it (synonyms, related terms), since matching is by exact word"),
+      query: z.string().min(1).max(1000).describe("What you're looking for, in the user's words"),
+      phrasings: z.array(z.string().max(1000)).max(5).optional().describe("Up to 5 other ways to say it (synonyms, related terms)"),
     },
     { readOnlyHint: true, openWorldHint: false },
     safeTool("search", async ({ query, phrasings }) => {
       const { user, group } = await ld();
       if (!group) return text("No group found for this user.");
-      const hits = await pagesStore.search(group.id, [query, ...(phrasings ?? [])]);
-      return text(formatSearch(query, hits));
+      const result = await pagesStore.search(group.id, [query, ...(phrasings ?? [])]);
+      return text(formatSearch(query, result));
     })
   );
 
