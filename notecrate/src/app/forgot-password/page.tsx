@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
+import { Logo } from "@/components/logo";
 
 export default function ForgotPassword() {
   const [email, setEmail] = useState("");
@@ -30,7 +31,7 @@ export default function ForgotPassword() {
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <div className="w-full max-w-[360px]">
         <div className="mb-8 flex flex-col items-center gap-2">
-          <span className="text-[16px] font-semibold tracking-tight text-neutral-900">NoteCrate</span>
+          <Logo />
         </div>
 
         <div className="rounded-none border border-neutral-200 bg-white p-7 shadow-sm">

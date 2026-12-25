@@ -7,5 +7,5 @@ The source of truth is `notecrate/src/app/globals.css`. Change it there first.
 - **Shape:** every corner is square. Structure comes from thin lines and space, not shadows.
 - **Type:** Schibsted Grotesk. JetBrains Mono only for code and addresses.
 - **Motion:** one easing, `--ease-out-quart`. Respect `prefers-reduced-motion`.
-- **Name:** there is no logo. Write "NoteCrate" in plain text. The favicon is a plain "N".
+- **Logo:** a note in a crate, with the wordmark. In the app use `<Logo />` (`notecrate/public/logo.png`, black on transparent). The favicon is the icon alone (`src/app/icon.png`). `website/` has its own copies, plus a white one for dark backgrounds. Don't redraw or recolor it. In text, write "NoteCrate".
 - **Glass:** `.glass` is for the sidebar, dialogs and menus only.

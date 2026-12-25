@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { GOOGLE_SIGNIN, safePath } from "@/lib/config";
+import { Logo } from "@/components/logo";
 
 function LoginForm() {
   const router = useRouter();
@@ -49,7 +50,7 @@ function LoginForm() {
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <div className="w-full max-w-[360px]">
         <div className="mb-8 flex flex-col items-center gap-2">
-          <span className="text-[16px] font-semibold tracking-tight text-neutral-900">NoteCrate</span>
+          <Logo />
           <p className="mt-2 text-center text-[20px] font-semibold leading-tight tracking-[-0.02em] text-neutral-900">
             For everything that isn&apos;t a doc yet.
           </p>

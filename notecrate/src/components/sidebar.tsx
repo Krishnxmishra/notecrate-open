@@ -18,6 +18,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { NewPageForm } from "@/app/(app)/pages/new-page-form";
 import type { UserGroupMembership } from "@/lib/data";
+import { Logo } from "@/components/logo";
 
 interface SidebarProps {
   currentGroupId?: string | null;
@@ -64,7 +65,7 @@ export function Sidebar({ currentGroupId, memberships, userEmail, pages }: Sideb
     <aside className="glass flex h-screen w-[248px] shrink-0 flex-col border-r">
       <div className="flex h-14 shrink-0 items-center px-4">
         <Link href="/" className="flex items-center gap-2.5">
-          <span className="text-[15px] font-semibold tracking-[-0.02em] text-neutral-950">NoteCrate</span>
+          <Logo className="h-7" />
         </Link>
       </div>
 

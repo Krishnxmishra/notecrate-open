@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Logo } from "@/components/logo";
 
 export const metadata = {
   title: "How NoteCrate works",
@@ -11,7 +12,7 @@ export default function DocsPage() {
         {/* Header */}
         <div className="mb-10 flex flex-col items-center gap-2">
           <Link href="/" className="flex items-center gap-2">
-            <span className="text-[15px] font-semibold tracking-tight text-neutral-900">NoteCrate</span>
+            <Logo />
           </Link>
         </div>
 

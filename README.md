@@ -1,4 +1,9 @@
-# NoteCrate
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="website/logo-white.png">
+    <img src="website/logo.png" alt="NoteCrate" height="56">
+  </picture>
+</h1>
 
 NoteCrate is a shared place for decisions, open questions and unfinished plans. Your team's AIs can read it and update it.
 

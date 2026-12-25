@@ -48,4 +48,4 @@ cd mcp-server && npm test
 cd notecrate && npm test && npm run lint && npm run build
 ```
 
-Style: `DESIGN.md`. There is no logo.
+Style and logo: `DESIGN.md`.
