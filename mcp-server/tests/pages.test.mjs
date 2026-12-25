@@ -125,10 +125,19 @@ test("a long page comes back as an outline, and one section can be read whole", 
 });
 
 test("search results point to the page and section to open", () => {
-  const out = formatSearch("seat price", [{ pageTitle: "Pricing", sectionTitle: "Plans", block: blocks[1] }]);
+  const page = { id: "p", title: "Pricing", summary: "What each plan costs." };
+  const out = formatSearch("seat price", { meaning: "ready", hits: [{ page, pageTitle: "Pricing", sectionTitle: "Plans", block: blocks[1] }, { page, pageTitle: "Pricing" }] });
   assert.match(out, /Pricing > Plans \(decision, not confirmed, Maya/);
   assert.match(out, /read_page page "Pricing" section "Plans"/);
-  assert.match(formatSearch("hiring", []), /try other words or synonyms/);
+  assert.match(out, /- Pricing \(whole page\): What each plan costs\.\n {2}read it: read_page page "Pricing"/);
+  assert.doesNotMatch(out, /catching up|exact words/);
+});
+
+test("search says when it could only match exact words, or hasn't covered everything yet", () => {
+  assert.match(formatSearch("hiring", { hits: [], meaning: "off" }), /matches exact words, so try other words or synonyms/);
+  assert.doesNotMatch(formatSearch("hiring", { hits: [], meaning: "ready" }), /exact words/);
+  assert.match(formatSearch("hiring", { hits: [], meaning: "catching_up" }), /still catching up/);
+  assert.match(formatSearch("price", { hits: [{ page: {}, pageTitle: "Pricing" }], meaning: "catching_up" }), /still catching up/);
 });
 
 // ─── Step 2: write ────────────────────────────────────────────────────────────

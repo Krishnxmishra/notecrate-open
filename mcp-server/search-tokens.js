@@ -75,7 +75,7 @@ export function contributionTokens(groupId, title, body) {
 }
 
 // Tokens to SEARCH with: every query word in both its title and body form,
-// so one array matches either field. The RPC weighs "t:" hits higher.
+// so one array matches either field.
 export function queryTokens(groupId, texts) {
   const key = groupKey(groupId);
   const words = normalizeWords((Array.isArray(texts) ? texts : [texts]).join(" "));

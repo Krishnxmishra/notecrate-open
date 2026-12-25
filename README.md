@@ -32,7 +32,7 @@ Finished docs live somewhere else, like Notion or Google Docs. NoteCrate holds w
 - **Old decisions get flagged.** If nobody has written or confirmed a decision in 60 days, the page and your AI both say so.
 - **Page text is encrypted** before it reaches the database. Group names, people's names and email addresses are not.
 
-NoteCrate itself never calls an AI, so it needs no AI key.
+NoteCrate never sends your text to an outside AI, and it needs no AI key. To find text by meaning and not only by exact words, it runs a small search model on your own server. That model understands English. In other languages, search matches words.
 
 | Folder | What it is |
 |---|---|

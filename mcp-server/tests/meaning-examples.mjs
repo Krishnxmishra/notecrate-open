@@ -1,0 +1,73 @@
+// Made-up pages and questions for tests/meaning.test.mjs. The questions avoid
+// the words of the text they should find. Each text is what meaning search
+// makes a block's vector from: page title > heading, then the block.
+export const TEXTS = {
+  price: "Pricing > Plans\nTeam plan is $10 per seat, billed monthly.",
+  discount: "Pricing > Discounts\nStudents and teachers get 50% off with a school email.",
+  refund: "Pricing > Refunds\nIf someone cancels in the first 30 days, we give all their money back.",
+  hosting: "Infrastructure > Hosting\nThe API runs on Railway and the web app on Vercel.",
+  database: "Infrastructure > Storage\nWe picked Postgres over MongoDB because our data is relational.",
+  backups: "Infrastructure > Backups\nThe database is copied to S3 every night at 2am and kept for 30 days.",
+  deploys: "Engineering > Shipping\nNothing ships on Fridays. Releases go out Monday to Thursday before 3pm.",
+  oncall: "Engineering > Rota\nWhoever is on call answers pages within 15 minutes, and hands over on Monday morning.",
+  vacation: "People > Leave\nEveryone gets 25 days of paid vacation, plus public holidays.",
+  remote: "People > Working hours\nPeople can work from anywhere, but we overlap from 1pm to 5pm UTC.",
+  interview: "Recruiting > Process\nCandidates do a paid two-hour task instead of a whiteboard interview.",
+  launch: "Launch plan > Dates\nThe launch moved from March 3 to March 17 because the mobile app isn't ready.",
+  audience: "Strategy > Positioning\nWe build for small agencies of 5 to 20 people, not for enterprises.",
+  competitor: "Strategy > Market\nNotion is what people compare us to most often.",
+  logo: "Brand > Look\nThe brand color is a strong blue, and every corner is square.",
+  login: "Product > Accounts\nPeople sign in with Google or a magic link. We don't store passwords.",
+  privacy: "Legal > Customer data\nWe delete a customer's data within 14 days of them closing their account.",
+  support: "Support > Replies\nEmails from customers get a reply within one working day. Priya reads them first.",
+  newsletter: "Marketing > Newsletter\nThe newsletter goes out every other Tuesday, written by Tom.",
+  offsite: "People > Travel\nThe whole team meets in Lisbon in May for a week.",
+  metrics: "Strategy > Numbers\nThe number we watch is how many teams come back in their second week.",
+  mobile: "Engineering > App\nThe phone app is built with React Native so iOS and Android share code.",
+  budget: "Ads > Budget\nWe can spend up to $4,000 a month on ads until June.",
+  legal: "Legal > Contracts\nDana checks every contract before anyone signs it.",
+};
+
+// question → the text it should find
+export const QUESTIONS = [
+  ["how much do we charge", "price"],
+  ["is it cheaper for university people", "discount"],
+  ["what if a customer is unhappy and wants to leave right after paying", "refund"],
+  ["where are our servers", "hosting"],
+  ["why did we choose this SQL technology", "database"],
+  ["can we recover if we lose everything", "backups"],
+  ["when am I allowed to release code", "deploys"],
+  ["who handles an outage at night", "oncall"],
+  ["how much time off do I have", "vacation"],
+  ["do I have to come to the office", "remote"],
+  ["how do we hire engineers", "interview"],
+  ["why was the release date delayed", "launch"],
+  ["who is our target customer", "audience"],
+  ["who are our rivals", "competitor"],
+  ["visual style guidelines", "logo"],
+  ["how does authentication work", "login"],
+  ["GDPR erasure policy", "privacy"],
+  ["how fast do we answer tickets", "support"],
+  ["who writes our mailing list", "newsletter"],
+  ["company retreat plans", "offsite"],
+  ["how do we measure retention", "metrics"],
+  ["what framework is the smartphone client written in", "mobile"],
+  ["marketing spend limit", "budget"],
+  ["who reviews agreements with lawyers", "legal"],
+];
+
+// Nothing in TEXTS is about these.
+export const UNRELATED = [
+  "best recipe for banana bread",
+  "who won the world cup",
+  "how do I train a puppy",
+  "what is the weather tomorrow",
+  "warehouse forklift safety rules",
+  "how do volcanoes form",
+  "parking permit renewal",
+  "which printer toner do we order",
+  "coffee machine cleaning schedule",
+  "kubernetes ingress configuration",
+  "fire drill assembly point",
+  "patent application status",
+];

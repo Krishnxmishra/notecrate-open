@@ -144,6 +144,18 @@ create table public.write_approvals (
   approved_at timestamptz
 );
 
+-- What each current block and page is about, as numbers, for meaning search.
+-- Filled by the MCP server and only readable by it. vector is encrypted, and
+-- source says which text it was made from. target_id is a block or a page.
+create table public.search_vectors (
+  target_id uuid primary key,
+  page_id uuid not null references public.pages(id) on delete cascade,
+  organization_id uuid not null references public.organizations(id) on delete cascade,
+  model text not null,
+  source text not null,
+  vector text not null
+);
+
 -- ── Indexes ─────────────────────────────────────────────────────────────────
 create unique index users_email_idx on public.users (email);
 create index users_mcp_token_idx on public.users (mcp_token);
@@ -177,6 +189,9 @@ create index pages_changed_by_user_idx on public.pages (changed_by_user_id);
 create index write_approvals_user_idx on public.write_approvals (user_id, created_at);
 
 create index page_reads_page_idx on public.page_reads (page_id);
+
+create index search_vectors_organization_idx on public.search_vectors (organization_id, target_id);
+create index search_vectors_page_idx on public.search_vectors (page_id);
 
 -- ── Signup trigger ──────────────────────────────────────────────────────────
 -- Lives on auth.users, which belongs to Supabase: every new account gets its
@@ -258,6 +273,7 @@ alter table public.page_block_versions enable row level security;
 alter table public.page_reads enable row level security;
 alter table public.page_versions enable row level security;
 alter table public.write_approvals enable row level security;
+alter table public.search_vectors enable row level security;
 
 create policy "users_select_self"
   on public.users for select to authenticated
@@ -306,7 +322,7 @@ create policy "write_approvals_select_self"
 -- Said out loud, because newer Supabase projects don't give the API access to
 -- new tables by default. Row level security above still decides which rows.
 grant usage on schema public to authenticated, service_role;
-revoke all on public.page_versions, public.write_approvals from anon, authenticated;
+revoke all on public.page_versions, public.write_approvals, public.search_vectors from anon, authenticated;
 grant select on
   public.users, public.organizations, public.organization_memberships,
   public.pages, public.page_blocks, public.page_block_versions, public.page_reads,
@@ -316,7 +332,7 @@ grant update on public.users to authenticated;
 grant all on
   public.users, public.organizations, public.organization_memberships,
   public.pages, public.page_blocks, public.page_block_versions, public.page_reads,
-  public.page_versions, public.write_approvals
+  public.page_versions, public.write_approvals, public.search_vectors
   to service_role;
 
 -- ── Storage ─────────────────────────────────────────────────────────────────
