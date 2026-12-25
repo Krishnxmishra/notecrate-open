@@ -11,8 +11,9 @@
 // How an AI uses it, like a person using a book:
 //   1. Find:  the contents list (each page's name and one line about it),
 //             then one page, then only the section it needs. Search (words
-//             and meaning, see meaning-search.js) is the backup. Only current text is ever returned; replaced
-//             versions stay in history unless asked for.
+//             and meaning, see meaning-search.js) is the backup. Only
+//             current text is ever returned; replaced versions stay in
+//             history unless asked for.
 //   2. Write: reading a page hands out a read receipt; editing needs it.
 //             Every change to an existing block names the version it was
 //             based on, and an edit based on an old version is refused.
@@ -408,11 +409,11 @@ export function formatContents(pages, counts) {
     .join("\n");
 }
 
-export function formatSearch(query, { hits, meaning }) {
+export function formatSearch(query, { hits, meaningStatus }) {
   const catchingUp = "Meaning search is still catching up on this group's text, so something may be missing. Search again in a minute if this doesn't answer it.";
   if (hits.length === 0) {
-    const tip = meaning === "off" ? "Search matches exact words, so try other words or synonyms in phrasings" : "Try other words";
-    return `No current text matches "${query}". ${tip}, or open the most likely page from the contents list.${meaning === "catching_up" ? ` ${catchingUp}` : ""}`;
+    const tip = meaningStatus === "off" ? "Search matches exact words, so try other words or synonyms in phrasings" : "Try other words";
+    return `No current text matches "${query}". ${tip}, or open the most likely page from the contents list.${meaningStatus === "catching_up" ? ` ${catchingUp}` : ""}`;
   }
   const lines = [`Current text matching "${query}", best first (replaced versions are not searched):`, ""];
   for (const h of hits) {
@@ -427,17 +428,22 @@ export function formatSearch(query, { hits, meaning }) {
       `  read it: read_page page "${h.pageTitle}"${h.sectionTitle ? ` section "${h.sectionTitle}"` : ""}`
     );
   }
-  if (meaning === "catching_up") lines.push("", catchingUp);
+  if (meaningStatus === "catching_up") lines.push("", catchingUp);
   return lines.join("\n");
 }
 
 // ─── Ranking ──────────────────────────────────────────────────────────────────
 
-// Reciprocal rank fusion. Word scores and similarities can't be added up, so
-// each result counts by its place in each list: 1 / (60 + place). Being in both
-// lists beats being high in one. Equal word scores share a place.
+// One list from two, by reciprocal rank fusion. Word scores and similarities
+// can't be added up, so each result counts by its place in each list:
+// 1 / (60 + place). Equal word scores share a place.
+//
+// The top 3 of each list always stay in. Otherwise blocks that are weak in both
+// lists push out one that is excellent in one: the only block with an order
+// number, or the only one that answers a question in other words.
 const RANK_CONSTANT = 60;
-function combineRankings(byWord, byMeaning) {
+const ALWAYS_KEPT = 3;
+function combineRankings(byWord, byMeaning, limit) {
   const combined = new Map();
   const add = (r, place) => {
     const entry = combined.get(r.id) ?? { id: r.id, pageId: r.pageId, score: 0 };
@@ -450,7 +456,11 @@ function combineRankings(byWord, byMeaning) {
     add(r, place);
   });
   byMeaning.forEach((r, i) => add(r, i + 1));
-  return [...combined.values()].sort((a, b) => b.score - a.score);
+  const bestFirst = (a, b) => b.score - a.score;
+  const kept = new Set([...byWord.slice(0, ALWAYS_KEPT), ...byMeaning.slice(0, ALWAYS_KEPT)].map((r) => r.id));
+  const ranked = [...combined.values()].sort(bestFirst);
+  const rest = ranked.filter((r) => !kept.has(r.id)).slice(0, limit - kept.size);
+  return [...ranked.filter((r) => kept.has(r.id)), ...rest].sort(bestFirst);
 }
 
 // ─── Data access ──────────────────────────────────────────────────────────────
@@ -458,19 +468,22 @@ function combineRankings(byWord, byMeaning) {
 export class VersionConflictError extends Error {}
 
 // Supabase returns at most 1000 rows per request, so this asks until there
-// are no more. `query` builds the same query afresh for each request.
+// are no more. `query` builds the same query afresh for each request, and must
+// select `key`, a unique column. Each request starts after the last row seen,
+// so rows that come or go meanwhile don't make it skip or repeat others.
 const ROWS_PER_REQUEST = 1000;
-export async function allRows(query, orderBy = "id") {
+export async function allRows(query, key = "id") {
   const rows = [];
   for (;;) {
-    const { data, error } = await query().order(orderBy).range(rows.length, rows.length + ROWS_PER_REQUEST - 1);
-    if (error) throw new Error(`could not search: ${error.message}`, { cause: error });
+    const next = rows.length ? query().gt(key, rows[rows.length - 1][key]) : query();
+    const { data, error } = await next.order(key).limit(ROWS_PER_REQUEST);
+    if (error) throw new Error(`could not load everything to search: ${error.message}`);
     rows.push(...data);
     if (data.length < ROWS_PER_REQUEST) return rows;
   }
 }
 
-export function createPagesStore({ db, encrypt, decrypt, contributionTokens, queryTokens, meaning = null }) {
+export function createPagesStore({ db, encrypt, decrypt, contributionTokens, queryTokens, meaningSearch = null }) {
   function mapPage(row) {
     const orgId = row.organization_id ?? row.group_id;
     return {
@@ -846,9 +859,9 @@ export function createPagesStore({ db, encrypt, decrypt, contributionTokens, que
     return { restoredFrom: target.version, newVersion: nextVersion, wasRemoved: !!history.block.removed_at };
   }
 
-  // Every current block and page whose words overlap the query, best first. A
-  // block also gets half its page's score, so a match on a page about the
-  // subject beats the same match elsewhere.
+  // Every current block and page whose words overlap the query, best first.
+  // Rare words count for more. A block also gets half its page's score, so a
+  // match on a page about the subject beats the same match elsewhere.
   async function wordSearch(organizationId, phrasings) {
     const tokens = queryTokens(organizationId, phrasings);
     if (!tokens.length) return [];
@@ -863,8 +876,15 @@ export function createPagesStore({ db, encrypt, decrypt, contributionTokens, que
           .overlaps("search_tokens", tokens)
       ),
     ]);
-    const tokenSet = new Set(tokens);
-    const score = (arr) => arr.filter((t) => tokenSet.has(t)).length;
+    // A word few results have, like an order number, says more than one most have.
+    const uses = new Map(tokens.map((t) => [t, 0]));
+    for (const row of [...pageRows, ...blockRows]) for (const t of row.search_tokens) if (uses.has(t)) uses.set(t, uses.get(t) + 1);
+    const weight = (t) => Math.log(1 + (pageRows.length + blockRows.length) / uses.get(t));
+    // Always added up in the same order, so equal matches get exactly equal scores.
+    const score = (rowTokens) => {
+      const has = new Set(rowTokens);
+      return tokens.reduce((sum, t) => (has.has(t) ? sum + weight(t) : sum), 0);
+    };
     const pageScore = new Map(pageRows.map((p) => [p.id, score(p.search_tokens)]));
     return [
       ...pageRows.map((p) => ({ id: p.id, pageId: p.id, score: pageScore.get(p.id) })),
@@ -876,14 +896,14 @@ export function createPagesStore({ db, encrypt, decrypt, contributionTokens, que
 
   // Word search and meaning search over current text only, in one list. A
   // result is a block, or a whole page when its title, other names or summary
-  // match. `meaning` says how much meaning search took part: "ready",
+  // match. `meaningStatus` says how much meaning search took part: "ready",
   // "catching_up" (some text isn't covered yet) or "off".
   async function search(organizationId, phrasings) {
     const [byWord, byMeaning] = await Promise.all([
       wordSearch(organizationId, phrasings),
-      meaning ? meaning.rank(organizationId, phrasings) : { ranked: [], status: "off" },
+      meaningSearch ? meaningSearch.rank(organizationId, phrasings) : { ranked: [], status: "off" },
     ]);
-    const ranked = combineRankings(byWord, byMeaning.ranked).slice(0, SEARCH_LIMIT);
+    const ranked = combineRankings(byWord, byMeaning.ranked, SEARCH_LIMIT);
     const pageIds = [...new Set(ranked.map((r) => r.pageId))];
     const loaded = new Map(
       await Promise.all(pageIds.map(async (id) => [id, await Promise.all([getPage(id), getBlocks(id)])]))
@@ -900,7 +920,7 @@ export function createPagesStore({ db, encrypt, decrypt, contributionTokens, que
       if (!section) continue;
       hits.push({ page, pageTitle: page.title, sectionTitle: section.heading?.body ?? null, block: section.blocks.find((b) => b.id === r.id) });
     }
-    return { hits, meaning: byMeaning.status };
+    return { hits, meaningStatus: byMeaning.status };
   }
 
   // Pages relevant to a topic: title/alias/summary words or any current

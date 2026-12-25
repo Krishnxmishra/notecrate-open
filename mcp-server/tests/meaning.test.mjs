@@ -2,6 +2,8 @@
 // isn't part of `npm test`, because the first run downloads the model (34 MB).
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 import { createEmbedder } from "../embedder.js";
 import { TEXTS, QUESTIONS, UNRELATED } from "./meaning-examples.mjs";
 
@@ -34,4 +36,28 @@ test("most questions about something else find nothing", async (t) => {
 
 test("a text longer than the model can read still gets a vector", async () => {
   assert.equal((await embedder.embedText("The price of a seat. ".repeat(1000))).length, 384);
+});
+
+test("very long text is cut before the model reads it", async () => {
+  const started = Date.now();
+  await embedder.embedText("The price of a seat. ".repeat(200_000));
+  assert.ok(Date.now() - started < 1000);
+});
+
+test("only questions in Latin letters are sent to the model", () => {
+  for (const text of ["how much is a seat", "ZX4471", "café prices", "2026"]) assert.equal(embedder.understands(text), true, text);
+  for (const text of ["сколько стоит подписка", "订阅多少钱", "सदस्यता कितने की है", "сколько стоит Pro"]) assert.equal(embedder.understands(text), false, text);
+});
+
+// In a new process, like a real restart, because the library remembers what it
+// looked up earlier in the same one.
+test("once downloaded, the model loads after a restart without the internet", () => {
+  const script = `
+    import { env } from "@huggingface/transformers";
+    import { createEmbedder } from "./embedder.js";
+    env.fetch = async (url) => { throw new Error("asked the internet for " + url); };
+    console.log((await createEmbedder().embedText("The price of a seat.")).length);
+  `;
+  const run = spawnSync(process.execPath, ["--input-type=module", "-e", script], { cwd: fileURLToPath(new URL("..", import.meta.url)), encoding: "utf8" });
+  assert.equal(run.stdout.trim(), "384", run.stderr);
 });

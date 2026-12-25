@@ -39,7 +39,7 @@ The server also refuses edits without a valid receipt, edits based on an old ver
 ## Search
 
 - **Word search** matches words exactly, through keyed fingerprints of each word (`search-tokens.js`).
-- **Meaning search** finds text about the same thing in other words. A small model, `bge-small-en-v1.5`, runs inside this server (`embedder.js`) and turns each paragraph and page into a vector. It works for English. Vectors are encrypted in `search_vectors` and compared in memory (`meaning-search.js`).
+- **Meaning search** finds text about the same thing in other words. A small model, `bge-small-en-v1.5`, runs inside this server (`embedder.js`) and turns each paragraph and page into a vector. It works for English. Questions mostly in other scripts, such as Cyrillic or Chinese, use words alone. For other languages in Latin letters, set `MEANING_SEARCH=off`, because its results would be unreliable. Vectors are encrypted in `search_vectors` and compared in memory (`meaning-search.js`).
 
 Missing or outdated vectors are made when someone searches. A search waits up to 2 seconds for them, then answers with what it has and says it is still catching up. If the model or the table is missing, or `MEANING_SEARCH=off`, search uses words alone.
 

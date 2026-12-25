@@ -10,6 +10,8 @@ const MAX_ROWS = 1000;
 export function fakeDb() {
   const tables = { users: [], pages: [], page_blocks: [], page_block_versions: [], search_vectors: [] };
   const missing = new Set();
+  const readOnly = new Set(); // tables whose writes fail
+  const delay = {}; // table → ms each request takes
   const requests = [];
 
   function from(name) {
@@ -18,9 +20,15 @@ export function fakeDb() {
     let range = [0, Infinity];
     let columns = "";
     let write = null;
+    let remove = false;
     const run = () => {
-      requests.push({ table: name, kind: write ? "upsert" : "select" });
+      requests.push({ table: name, kind: write ? "upsert" : remove ? "delete" : "select" });
       if (missing.has(name)) return { data: null, error: { code: "PGRST205", message: `Could not find the table 'public.${name}'` } };
+      if ((write || remove) && readOnly.has(name)) return { data: null, error: { message: "write failed" } };
+      if (remove) {
+        tables[name] = tables[name].filter((r) => !filters.every((f) => f(r)));
+        return { data: null, error: null };
+      }
       if (write) {
         for (const row of write.rows) {
           const old = tables[name].find((r) => r[write.key] === row[write.key]);
@@ -41,17 +49,18 @@ export function fakeDb() {
       select: (c) => ((columns = c), q),
       eq: (c, v) => (filters.push((r) => r[c] === v), q),
       is: (c, v) => (filters.push((r) => (r[c] ?? null) === v), q),
+      gt: (c, v) => (filters.push((r) => r[c] > v), q),
       in: (c, vs) => (filters.push((r) => vs.includes(r[c])), q),
       overlaps: (c, vs) => (filters.push((r) => r[c].some((x) => vs.includes(x))), q),
       order: (c) => ((sort = c), q),
-      range: (a, b) => ((range = [a, b]), q),
       limit: (n) => ((range = [0, n - 1]), q),
+      delete: () => ((remove = true), q),
       upsert: (rows, { onConflict }) => ((write = { rows: [rows].flat(), key: onConflict }), q),
       maybeSingle: async () => {
         const { data, error } = run();
         return { data: data?.[0] ?? null, error };
       },
-      then: (ok, fail) => Promise.resolve().then(run).then(ok, fail),
+      then: (ok, fail) => (delay[name] ? new Promise((done) => setTimeout(done, delay[name])) : Promise.resolve()).then(run).then(ok, fail),
     };
     return q;
   }
@@ -94,5 +103,5 @@ export function fakeDb() {
     block.search_tokens = contributionTokens(block.organization_id, "", body);
   }
 
-  return { from, tables, missing, requests, addPage, addBlock, editBlock };
+  return { from, tables, missing, readOnly, delay, requests, addPage, addBlock, editBlock };
 }

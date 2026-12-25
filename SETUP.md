@@ -184,5 +184,5 @@ When you get a newer NoteCrate, run any files in `notecrate/supabase/updates/` d
 | `Email address not authorized` or no email | Supabase's own email service. See step 2, number 5. |
 | The AI app says it can't register or authorize | OAuth Server or dynamic client registration is off, or Site URL is wrong. See step 2. |
 | `CONTENT_ENCRYPTION_KEY must decode to 32 bytes` | The key was cut short or has spaces. Copy it again from where you saved it. |
-| Search only finds exact words | Look for `[meaning search]` in the MCP server's log. It says if the model or the `search_vectors` table is missing. See Updating. |
+| Search only finds exact words | `MEANING_SEARCH` is `off` in the MCP server's settings, or meaning search couldn't start. Look for `[meaning search]` in the MCP server's log. It says if the model or the `search_vectors` table is missing. See Updating. |
 | The MCP server says env vars are missing | `mcp-server/.env` isn't filled in, or you ran `npm start`, which doesn't read it. Use `npm run dev`. |

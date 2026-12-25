@@ -113,7 +113,7 @@ async function startMeaningSearch() {
 }
 
 // Pages (the team wiki). See pages.js.
-const pagesStore = createPagesStore({ db: serviceClient, encrypt, decrypt, contributionTokens, queryTokens, meaning: await startMeaningSearch() });
+const pagesStore = createPagesStore({ db: serviceClient, encrypt, decrypt, contributionTokens, queryTokens, meaningSearch: await startMeaningSearch() });
 
 // Signs read receipts (see pages.js). Derived from the content key, so a
 // server without the key refuses to start rather than failing on first use.
@@ -532,8 +532,8 @@ function buildServer(userId) {
     "search",
     "Search the current text of every page (titles, summaries and paragraphs), by exact words and by meaning. Pass a few phrasings with different words for the same thing: it finds more. Use it when no page in the contents list clearly fits. Results can include text that is only loosely related, so check that a result answers the question before relying on it. Results say which page and section to open with read_page.",
     {
-      query: z.string().min(1).describe("What you're looking for, in the user's words"),
-      phrasings: z.array(z.string()).max(5).optional().describe("Up to 5 other ways to say it (synonyms, related terms)"),
+      query: z.string().min(1).max(1000).describe("What you're looking for, in the user's words"),
+      phrasings: z.array(z.string().max(1000)).max(5).optional().describe("Up to 5 other ways to say it (synonyms, related terms)"),
     },
     { readOnlyHint: true, openWorldHint: false },
     safeTool("search", async ({ query, phrasings }) => {

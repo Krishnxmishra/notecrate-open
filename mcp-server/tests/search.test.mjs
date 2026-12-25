@@ -51,6 +51,7 @@ function fakeEmbedder({ model = "fake-1", gate = null } = {}) {
   return {
     model,
     minSimilarity: 0.5,
+    understands: (text) => !/[а-я]/i.test(text),
     embedded,
     embedText: async (text) => {
       if (gate) await gate(text);
@@ -61,7 +62,7 @@ function fakeEmbedder({ model = "fake-1", gate = null } = {}) {
   };
 }
 const meaningStore = (db, embedder, options = {}) =>
-  storeFor(db, { meaning: createMeaningSearch({ db, encrypt, decrypt, embedder, waitMs: 2000, log: () => {}, ...options }) });
+  storeFor(db, { meaningSearch: createMeaningSearch({ db, encrypt, decrypt, embedder, waitMs: 2000, log: () => {}, ...options }) });
 
 test("meaning search finds text that shares no words with the question", async () => {
   const db = fakeDb();
@@ -71,7 +72,7 @@ test("meaning search finds text that shares no words with the question", async (
   db.addBlock(page, "Everyone gets 20 days of vacation.");
   const result = await meaningStore(db, fakeEmbedder()).search("g1", ["what does it cost"]);
   assert.deepEqual(found(result), ["Ten dollars per seat."]);
-  assert.equal(result.meaning, "ready");
+  assert.equal(result.meaningStatus, "ready");
 });
 
 test("a result in both lists beats one that is only in one", async () => {
@@ -157,11 +158,11 @@ test("a search doesn't wait for slow vectors: it says so, and they are ready lat
   const store = meaningStore(db, fakeEmbedder({ gate: () => gate }), { waitMs: 20 });
   const early = await store.search("g1", ["cost"]);
   assert.deepEqual(found(early), ["The cost of hosting."]);
-  assert.equal(early.meaning, "catching_up");
+  assert.equal(early.meaningStatus, "catching_up");
   open();
   await new Promise((done) => setTimeout(done, 50));
   const later = await store.search("g1", ["cost"]);
-  assert.equal(later.meaning, "ready");
+  assert.equal(later.meaningStatus, "ready");
   assert.equal(later.hits.length, 2);
 });
 
@@ -181,18 +182,18 @@ test("word search still works when the model or the table is missing", async () 
   const logged = [];
   const noModel = await meaningStore(db, broken, { log: (m) => logged.push(m) }).search("g1", ["seat"]);
   assert.deepEqual(found(noModel), ["Ten dollars per seat."]);
-  assert.equal(noModel.meaning, "off");
+  assert.equal(noModel.meaningStatus, "off");
   assert.match(logged[0], /no model/);
 
   db.missing.add("search_vectors");
   const store = meaningStore(db, fakeEmbedder());
   const noTable = await store.search("g1", ["seat"]);
   assert.deepEqual(found(noTable), ["Ten dollars per seat."]);
-  assert.equal(noTable.meaning, "off");
+  assert.equal(noTable.meaningStatus, "off");
 
   // Adding the table is enough, without a restart.
   db.missing.clear();
-  assert.equal((await store.search("g1", ["seat"])).meaning, "ready");
+  assert.equal((await store.search("g1", ["seat"])).meaningStatus, "ready");
 });
 
 test("a group's vectors stay in memory between searches, until it goes quiet", async () => {
@@ -206,4 +207,103 @@ test("a group's vectors stay in memory between searches, until it goes quiet", a
   await new Promise((done) => setTimeout(done, 120));
   assert.deepEqual(found(await store.search("g1", ["cost"])), ["Ten dollars per seat."]);
   assert.equal(loads(), 2);
+});
+
+// ─── One list from two ────────────────────────────────────────────────────────
+
+test("many blocks sharing one common word don't push out the best meaning match", async () => {
+  const db = fakeDb();
+  const page = db.addPage("g1", "Notes");
+  for (let i = 0; i < 12; i++) db.addBlock(page, `Customers visit on day ${i}.`);
+  db.addBlock(page, "Ten dollars per seat.");
+  const hits = found(await meaningStore(db, fakeEmbedder()).search("g1", ["what price do customers pay"]));
+  assert.equal(hits.length, 8);
+  assert.ok(hits.includes("Ten dollars per seat."));
+});
+
+test("many blocks with a similar meaning don't push out an exact match", async () => {
+  const db = fakeDb();
+  const page = db.addPage("g1", "Notes");
+  for (let i = 0; i < 12; i++) db.addBlock(page, `The cost of an invoice, part ${i}.`);
+  db.addBlock(page, "ZX4471: ask Priya, she keeps the invoice.");
+  const hits = found(await meaningStore(db, fakeEmbedder()).search("g1", ["cost ZX4471 invoice"]));
+  assert.equal(hits.length, 8);
+  assert.ok(hits.includes("ZX4471: ask Priya, she keeps the invoice."));
+});
+
+test("a question in a language the model doesn't know uses words alone", async () => {
+  const db = fakeDb();
+  const page = db.addPage("g1", "Notes");
+  db.addBlock(page, "Сколько стоит место: 10 dollars.");
+  db.addBlock(page, "The price of hosting.");
+  const store = meaningStore(db, fakeEmbedder());
+  const result = await store.search("g1", ["сколько стоит, price"]);
+  assert.equal(result.meaningStatus, "off");
+  // An English phrasing still counts.
+  assert.equal((await store.search("g1", ["сколько", "price"])).meaningStatus, "ready");
+});
+
+// ─── When something goes wrong ────────────────────────────────────────────────
+
+test("one text the model can't read doesn't stop the others", async () => {
+  const db = fakeDb();
+  const page = db.addPage("g1", "Notes");
+  db.addBlock(page, "BROKEN");
+  db.addBlock(page, "Ten dollars per seat.");
+  const gate = (text) => { if (text.includes("BROKEN")) throw new Error("can't read"); };
+  const logged = [];
+  const store = meaningStore(db, fakeEmbedder({ gate }), { log: (m) => logged.push(m) });
+  assert.deepEqual(found(await store.search("g1", ["cost"])), ["Ten dollars per seat."]);
+  const again = await store.search("g1", ["cost"]);
+  assert.equal(again.meaningStatus, "ready");
+  assert.equal(logged.length, 1);
+  assert.doesNotMatch(logged[0], /BROKEN/);
+});
+
+test("a saved vector that can't be read is made again", async () => {
+  const db = fakeDb();
+  db.addBlock(db.addPage("g1", "Notes"), "Ten dollars per seat.");
+  await meaningStore(db, fakeEmbedder()).search("g1", ["cost"]);
+  const damaged = "v1:" + Buffer.alloc(60).toString("base64");
+  for (const row of db.tables.search_vectors) row.vector = damaged;
+  assert.deepEqual(found(await meaningStore(db, fakeEmbedder()).search("g1", ["cost"])), ["Ten dollars per seat."]);
+  assert.ok(db.tables.search_vectors.every((row) => row.vector !== damaged));
+});
+
+test("vectors that couldn't be saved still work, and are saved by a later search", async () => {
+  const db = fakeDb();
+  db.addBlock(db.addPage("g1", "Notes"), "Ten dollars per seat.");
+  db.readOnly.add("search_vectors");
+  const embedder = fakeEmbedder();
+  const store = meaningStore(db, embedder);
+  assert.deepEqual(found(await store.search("g1", ["cost"])), ["Ten dollars per seat."]);
+  assert.equal(db.tables.search_vectors.length, 0);
+  db.readOnly.clear();
+  await store.search("g1", ["cost"]);
+  assert.equal(db.tables.search_vectors.length, 2);
+  assert.equal(embedder.embedded.length, 2);
+});
+
+test("a removed block's vector is deleted", async () => {
+  const db = fakeDb();
+  const block = db.addBlock(db.addPage("g1", "Notes"), "Ten dollars per seat.");
+  const other = db.addPage("g2", "Notes");
+  const store = meaningStore(db, fakeEmbedder());
+  await store.search("g1", ["cost"]);
+  await store.search("g2", ["cost"]);
+  block.removed_at = "2026-12-02T00:00:00Z";
+  await store.search("g1", ["cost"]);
+  assert.deepEqual(db.tables.search_vectors.map((r) => r.target_id).sort(), [block.page_id, other.id].sort());
+});
+
+test("when the list of blocks is slow to load, the last known one is used", async () => {
+  const db = fakeDb();
+  db.addBlock(db.addPage("g1", "Notes"), "Ten dollars per seat.");
+  const embedder = fakeEmbedder();
+  const ranker = createMeaningSearch({ db, encrypt, decrypt, embedder, waitMs: 30, log: () => {} });
+  await ranker.rank("g1", ["cost"]);
+  db.delay.page_blocks = 200;
+  const { ranked, status } = await ranker.rank("g1", ["cost"]);
+  assert.equal(ranked.length, 1);
+  assert.equal(status, "catching_up");
 });
