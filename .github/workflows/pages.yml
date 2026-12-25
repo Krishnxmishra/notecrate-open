@@ -1,0 +1,26 @@
+# Publishes website/ to GitHub Pages.
+name: Website
+on:
+  push:
+    branches: [main]
+    paths: [website/**, .github/workflows/pages.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+jobs:
+  deploy:
+    # Forks don't have to publish the site.
+    if: github.repository == 'Krishnxmishra/notecrate-open'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: website
+      - id: deploy
+        uses: actions/deploy-pages@v5

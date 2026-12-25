@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NoteCrate: for everything that isn't a doc yet</title>
+<meta name="description" content="NoteCrate is a shared place for decisions, open questions and unfinished plans. Your team's AIs can read it and update it.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  body { margin: 0; background: #fff; color: #111; font: 18px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; -webkit-text-size-adjust: 100%; }
+  .wrap { max-width: 1000px; margin: 0 auto; padding: 0 24px; }
+  a { color: inherit; text-underline-offset: 4px; text-decoration-color: #aaa; }
+  a:hover { text-decoration-color: #111; }
+  :focus-visible { outline: 2px solid #111; outline-offset: 3px; }
+  p { margin: 0; color: #555; }
+  h1, h2, h3 { margin: 0; line-height: 1.15; letter-spacing: -0.02em; text-wrap: balance; }
+  header { padding: 28px 0; font-weight: 600; }
+  .hero { padding: 88px 0 72px; }
+  h1 { font-size: clamp(40px, 7.5vw, 76px); font-weight: 650; letter-spacing: -0.04em; line-height: 1.02; max-width: 12ch; }
+  .hero p { margin: 28px 0 36px; max-width: 34em; font-size: 20px; }
+  button { font: inherit; font-weight: 600; color: #fff; background: #111; border: 0; border-radius: 8px; padding: 14px 24px; min-width: 214px; cursor: pointer; }
+  button:hover { background: #333; }
+  #fallback { display: block; width: 100%; max-width: 640px; height: 190px; margin-top: 16px; padding: 14px; font: 15px/1.5 inherit; font-family: inherit; color: #111; border: 1px solid #ccc; border-radius: 8px; }
+  #fallback[hidden] { display: none; }
+  figure { margin: 0; }
+  figure img { display: block; width: 100%; height: auto; border: 1px solid #ddd; border-radius: 10px; }
+  figcaption { margin-top: 12px; font-size: 14px; color: #666; }
+  .points { display: grid; grid-template-columns: repeat(3, 1fr); gap: 48px; padding: 112px 0; }
+  h3 { font-size: 21px; margin-bottom: 10px; }
+  h2 { font-size: 34px; margin-bottom: 36px; }
+  ol { margin: 0; padding: 0; list-style: none; counter-reset: s; max-width: 720px; }
+  ol li { counter-increment: s; position: relative; padding: 0 0 32px 48px; }
+  ol li::before { content: counter(s); position: absolute; left: 0; top: 0; font-weight: 600; color: #777; }
+  ol strong { display: block; }
+  code { font: 15px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; background: #f3f3f3; padding: 3px 7px; border-radius: 5px; overflow-wrap: anywhere; }
+  .last { padding: 96px 0 112px; font-size: clamp(24px, 4vw, 34px); font-weight: 600; letter-spacing: -0.02em; line-height: 1.2; color: #111; }
+  footer { border-top: 1px solid #e5e5e5; padding: 28px 0 44px; font-size: 15px; color: #555; }
+  footer .wrap { display: flex; flex-wrap: wrap; gap: 8px 28px; }
+  footer span { margin-left: auto; }
+  @media (max-width: 760px) {
+    .hero { padding: 48px 0 56px; }
+    .points { grid-template-columns: 1fr; gap: 36px; padding: 72px 0; }
+    .last { padding: 56px 0 72px; }
+    footer span { margin-left: 0; width: 100%; }
+    button { width: 100%; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>NoteCrate</header>
+  <main>
+    <section class="hero">
+      <h1>For everything that isn't a doc yet.</h1>
+      <p>NoteCrate is a shared place for decisions, open questions and unfinished plans. Your team's AIs can read it and update it.</p>
+      <button type="button" id="copy" aria-live="polite">Copy setup prompt</button>
+      <textarea id="fallback" readonly hidden aria-label="Setup prompt">Set up NoteCrate for me. Read SETUP.md and follow it in order. Ask me to make or sign in to accounts when needed. Never ask me to paste a password or secret key in chat, tell me where to put it instead. Stop before anything that costs money. Run each step's check before moving on. Finish by saving a test page and reading it back through the MCP.</textarea>
+    </section>
+
+    <figure>
+      <img src="screenshot.png" width="1600" height="1200" alt="A NoteCrate page called Launch plan. One decision is confirmed. Another is marked Still true? because nobody has written or confirmed it in 74 days. Below them are an open question and a rough idea.">
+      <figcaption>A real NoteCrate page with made-up data.</figcaption>
+    </figure>
+
+    <section class="points" aria-label="What it does">
+      <div><h3>Between the chat and the doc.</h3><p>Chat gets buried. Docs come at the end. This is for the middle.</p></div>
+      <div><h3>Old decisions get flagged.</h3><p>If nobody has confirmed one in 60 days, NoteCrate says so.</p></div>
+      <div><h3>Your AI asks first.</h3><p>It only writes after you say yes, and every version is saved.</p></div>
+    </section>
+
+    <section>
+      <h2>Set it up</h2>
+      <ol>
+        <li><strong>Get the code</strong><code>git clone https://github.com/Krishnxmishra/notecrate-open</code></li>
+        <li><strong>Paste the setup prompt</strong><p>Open the folder in Claude Code or another coding agent and paste it in. You host NoteCrate on your own accounts.</p></li>
+        <li><strong>Connect your AI</strong><p>Add your NoteCrate address to Claude, sign in and approve it.</p></li>
+      </ol>
+    </section>
+
+    <p class="last">When it's final, move it to your docs.</p>
+  </main>
+</div>
+<footer>
+  <div class="wrap">
+    <a href="https://github.com/Krishnxmishra/notecrate-open">GitHub</a>
+    <a href="https://github.com/Krishnxmishra/notecrate-open/blob/main/LICENSE">MIT License</a>
+    <span>Made by Krishna Mishra and Samarth Cham</span>
+  </div>
+</footer>
+<script>
+  const button = document.getElementById("copy"), prompt = document.getElementById("fallback");
+  button.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(prompt.value);
+      button.textContent = "Copied";
+      setTimeout(() => { button.textContent = "Copy setup prompt"; }, 2000);
+    } catch {
+      // No clipboard access: show the text, selected, to copy by hand.
+      prompt.hidden = false;
+      prompt.focus();
+      prompt.select();
+    }
+  });
+</script>
+</body>
+</html>
